@@ -25,11 +25,13 @@ flowchart LR
 | Permission | Level | What it gives | The player sees |
 | --- | --- | --- | --- |
 | `fight` | basic | The [live feed](Plugin-API#the-live-feed): your squad's damage, support, defense, healing and boons, the timeline and Details. | "Reads your fight data" |
+| `squad` | basic | The [squad feed](Plugin-API#the-squad-feed): who is in your squad or party, between fights too, with groups, commander tag and up/down/dead. No positions. | "Reads your squad and party" |
 | `enemies` | deeper | The [players feed](Plugin-API#the-players-feed): anonymous team and spec of everyone around you, enemies included. | "Reads players around you, enemies included" |
 | `textures` | deeper | [`axidps.textures`](Plugin-API#axidpstextures): restyle the game's commander tags, markers and target icons. | "Changes how the game's icons look (commander tags, markers, targets)" |
-| `world` | deeper | Reserved, no API yet. | "Draws over the game world" |
-| `position` | deeper | Reserved, no API yet. | "Reads your position and camera" |
-| `squad` | deeper | Reserved, no API yet. | "Reads your squad and party" |
+| `combat` | deeper | The [combat feed](Plugin-API#the-combat-feed): hits, condition damage, heals, boons, casts and downs as they happen, where your squad is involved. Never events between players outside your squad, never positions. | "Reads combat events involving your squad (hits, heals, boons, casts)" |
+| `logs` | deeper | The [logs](Plugin-API#saved-logs) axidps saved this session: the list as they are written, and each file's bytes through `axidps.logs.fetch`. | "Reads the fight logs axidps saves" |
+| `world` | deeper | [`axidps.world`](Plugin-API#axidpsworld): markers drawn over the game world, at a point, over you, over a squad mate or the commander (those two with `squad` too). The plugin says where; axidps draws, and the plugin never learns where a squad mate is from it. | "Draws over the game world" |
+| `position` | deeper | The [position feed](Plugin-API#the-position-feed): your position, facing and camera, the map, and whether the map is open. With `squad` too, where your squad mates and the squad markers are. Never anyone outside your squad. | "Reads your position and camera" (with `squad`, also "Sees where your squad mates are") |
 | `cursors` | privileged | Replaces the game's mouse cursors with the player's images. Built-in plugins only. | "Changes your mouse cursor" |
 | `outline` | privileged | The character outline. Built-in plugins only. | "Outlines your character" |
 

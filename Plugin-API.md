@@ -14,13 +14,18 @@ Most of it needs no permission; the data feeds and the icon styling do.
 | --- | --- | --- | --- |
 | Lifecycle | [`ready(fn)`](#axidpsreadyfn) | call | |
 | Events | [`on("fight")`](#the-live-feed) | event | `fight` |
+| | [`on("squad")`](#the-squad-feed) | event | `squad` |
 | | [`on("players")`](#the-players-feed) | event | `enemies` (verified) |
+| | [`on("combat")`](#the-combat-feed) | event | `combat` (verified) |
+| | [`on("logs")`, `logs.fetch(name)`](#saved-logs) | event, call | `logs` (verified) |
+| | [`on("position")`](#the-position-feed) | event | `position` (verified); squad mates also need `squad` |
 | | [`on("look")`](#theming) | event | |
 | | [`on("edit")`, `on("settings")`, `on("perf")`, `on("opened")`, `on("frame")`](#axidpsontype-fn) | event | |
 | Storage | [`settings.get()`, `settings.set(obj)`](#axidpssettings) | call | |
 | | [Manifest `settings`](#settings-in-the-hub) (options in the hub) | manifest | |
 | Window | [`window.setTitle`, `setStatus`, `autoSize`, `resize`, `tip`, `toggle`, `close`](#axidpswindow) | call | |
 | Game icons | [`textures.targets`, `textures.set(rules)`, `textures.clear()`](#axidpstextures) | call | `textures` (verified) |
+| World | [`world.set(markers)`, `world.clear()`, `world.shapes`](#axidpsworld) | call | `world` (verified); squad anchors also need `squad` |
 | Helpers | [`fmt`, `clock`, `esc`, `profColor`, `specIcon`, `fightStatus`, `emptyText`, `api`](#helpers) | value | |
 | Network | `fetch` / `XMLHttpRequest` to your [`network`](Plugin-Permissions#network-hosts) hosts | browser | manifest `network` |
 | Look | [CSS variables and body classes](#theming) | CSS | |
@@ -56,7 +61,11 @@ don't stop other handlers.
 | `type` | `value` |
 | --- | --- |
 | `"fight"` | The live feed (see [The live feed](#the-live-feed)), or `null` until axidps core has sent one. Only sent if the manifest names `fight`. |
+| `"squad"` | The squad feed (see [The squad feed](#the-squad-feed)), or `null` until core sends one. Only sent if the manifest names `squad`. Needs an axidps with the squad feed; check `(axidps.events || []).includes("squad")`. |
 | `"players"` | The players feed (see [The players feed](#the-players-feed)), or `null` until core sends one. Only sent if the manifest names `enemies`. |
+| `"combat"` | A batch of new combat events (see [The combat feed](#the-combat-feed)). Only sent if the manifest names `combat`. Unlike the other events it is a stream: each batch holds only events not sent before, and a handler added later gets nothing until the next batch. Check `(axidps.events || []).includes("combat")`. |
+| `"logs"` | The logs axidps saved this session, newest first (see [Saved logs](#saved-logs)). Only sent if the manifest names `logs`, and only when the list changes; a closed window hears it too. Check `(axidps.events || []).includes("logs")`. |
+| `"position"` | Your position and camera, up to 20 times a second while they change (see [The position feed](#the-position-feed)). Only sent if the manifest names `position`. Check `(axidps.events || []).includes("position")`. |
 | `"look"` | `{theme, tokens, style, opacity, compact, rows, textScale}` (see [Theming](#theming)). |
 | `"edit"` | `true` while the player is arranging windows. Your frame gets no mouse input then. |
 | `"settings"` | This window's saved settings (`{}` if none). |
@@ -190,6 +199,39 @@ When two plugins style the same icon, the one whose id sorts last wins. axidps l
 while the Commander Tag Accessibility addon is loaded, since it restyles the same icons. The list
 of icon textures matches the one that addon uses, with thanks.
 
+### `axidps.world`
+
+Markers drawn over the game world, like the game's own commander tag. Needs the `world`
+permission. `set(markers)` replaces all of this plugin's markers (at most 64), `clear()`
+removes them; they stay while the plugin is enabled, whether its window is open or not.
+
+```js
+axidps.world.set([
+  {at: "commander", shape: "diamond", color: "#e69f00", size: 22, label: "Tag"},
+  {at: {account: ":Jo.5678"}, shape: "ring", color: "#56b4e9"},
+  {at: [-380.0, 19.5, 1010.0], shape: "square", color: "#009e73", label: "Rally",
+   maxDistance: 300},
+]);
+```
+
+| Field | Meaning |
+| --- | --- |
+| `at` | Where: `"self"` (over you), `"commander"` (over your squad's commander), `{account}` (over that squad mate), or `[x, y, z]`, a point in metres on MumbleLink's axes (see [The position feed](#the-position-feed)). `"commander"` and `{account}` need `squad` as well; a squad mate too far away to be seen has no marker until they are near. |
+| `offset` | `[x, y, z]` metres added to `at`. Default `[0, 2.4, 0]` (above the head) for players, `[0, 0, 0]` for a point. |
+| `shape` | `"circle"` (default), `"ring"`, `"square"` or `"diamond"` (`axidps.world.shapes`). |
+| `color` | `#rrggbb`, default white. |
+| `size` | The shape's size in pixels, 6–64 (default 20). It stays that size at any distance. |
+| `label` | Text under the shape, at most 24 characters. |
+| `labelColor` | `#rrggbb`, default white. |
+| `maxDistance` | Not drawn farther than this from the camera (metres). `0`, the default, is no limit. |
+| `fadeNear` | Fades out closer than this to the camera (metres), so a marker over you doesn't cover the screen. `0` (default) never fades. |
+
+axidps draws the markers itself, in the game's frame, with the game's camera, so they stay put
+as you turn. They draw under the overlay's windows and over everything in the world (nothing
+hides them behind walls), and not while the world map is open. A plugin with `world` alone
+never learns where anyone is: it names the commander or an account, and axidps finds them.
+Needs an axidps with `axidps.world`: check `typeof axidps.world === "object"`.
+
 ### Helpers
 
 The same helpers the built-in windows use:
@@ -205,6 +247,9 @@ The same helpers the built-in windows use:
   "waiting for core".
 - `axidps.emptyText(feed)`: what an empty window says for this feed, like "No fight yet.".
 - `axidps.api`: `1`.
+- `axidps.events`: the event types this axidps sends to `on` (any other type is ignored). Events
+  added within api 1 are checked here, for example `(axidps.events || []).includes("squad")`; an
+  axidps older than this list has none of the later ones.
 
 ### Errors
 
@@ -251,6 +296,175 @@ Each player row:
 | `healing_in`, `barrier_in` | Healing and barrier received. |
 | `heal_full` | `true` if the healing numbers are complete (you, and players sharing their heals). Otherwise they only count what passed between that player and you. |
 | `boons` | Boon uptime and generation: `{"<boon id>": [up, self, group, squad]}`, in milliseconds since the fight started (stack-milliseconds for Might and Stability). `group` and `squad` are per target: the time the player kept the boon up on subgroup mates (or squad mates), averaged over them. Only boons with a nonzero value appear; the field is left out when there are none. The values can go down a little. See [Boons](Custom-Window-Stats#boons). |
+
+## The squad feed
+
+The `squad` event's value: who is in your squad or party. Only plugins whose manifest names
+`squad` get it, and it is never part of the `fight` feed. axidps core writes it with the live
+feed, at most twice a second and only when it changes, between fights too.
+
+```json
+{
+  "members": [
+    {"name": "Rin Ashfall", "account": ":Rin.1234", "prof": 1, "elite": 62, "spec": "Firebrand",
+     "group": 1, "me": false, "commander": true, "here": true, "state": "up"}
+  ],
+  "commander": ":Rin.1234",
+  "fight": {"active": false}
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `members` | One row per squad or party member axidps has seen on this map, you included, sorted by `group`, then `name`. |
+| `commander` | The account of the squad member wearing a commander tag, or `null`. |
+| `fight` | `{active}`: whether a fight is running. |
+| `truncated` | `true` when there were more than 100 rows and the rest were left out. Absent otherwise. |
+
+Each row:
+
+| Field | Meaning |
+| --- | --- |
+| `name`, `account` | Character and account name (either can be `""` for a moment after a player arrives). |
+| `prof`, `elite`, `spec` | Profession id (1–9), elite specialization id, and its name, as in the live feed. |
+| `group` | Subgroup (1–15). In a party, everyone is group 1. |
+| `me` | `true` for you. |
+| `commander` | `true` if the player wears a commander tag. |
+| `here` | `true` if the player is near you now. A member who went out of range keeps a row with `here: false` until they come back or you change maps. |
+| `state` | `"up"`, `"down"` or `"dead"`. |
+
+Squad members you haven't been near on this map aren't listed yet. Rows never carry a position:
+where your squad is will need `position`, once it ships.
+
+## The combat feed
+
+The `combat` event's value: combat events as they happen, a batch at a time, about twice a
+second. Only plugins whose manifest names `combat` get it. axidps core keeps the feed only while
+such a plugin runs, so the first batch comes a few seconds after the plugin loads.
+
+```json
+{
+  "events": [
+    {"seq": 41, "t": 812345, "type": "strike", "src": 1, "dst": 20, "skill": 9168,
+     "value": 2140, "result": "crit"},
+    {"seq": 42, "t": 812351, "type": "buff", "src": 4, "dst": 1, "skill": 740, "duration": 5000}
+  ],
+  "agents": {
+    "1": {"kind": "squad", "name": "Rin Ashfall", "account": ":Rin.1234", "prof": 1,
+          "elite": 62, "spec": "Firebrand", "group": 1, "me": true},
+    "4": {"kind": "squad", "name": "Jo", "account": ":Jo.5678", "prof": 4, "elite": 55,
+          "spec": "Soulbeast", "group": 1, "me": false},
+    "20": {"kind": "player", "team": 5, "prof": 2, "elite": 18, "spec": "Berserker"}
+  },
+  "skills": {"9168": "Zealot's Defense", "740": "Might"},
+  "missed": 0
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `events` | The new events, oldest first. |
+| `agents` | Every agent the events name, by id: `{kind: "squad", name, account, prof, elite, spec, group, me}` for your squad or party, `{kind: "player", team, prof, elite, spec}` for other players (no name or account), `{kind: "npc", species, name}`, `{kind: "gadget", name}` or `{kind: "unknown"}`. A pet, minion or clone also has `master`, its owner's id, and the owner is listed too. |
+| `skills` | Skill and buff names by id, for the ids the events name (`""` if not known). |
+| `missed` | How many events were lost before this batch (core keeps 1.5 s of them, at most 4000; a stalled page can fall behind). Usually `0`. |
+
+Each event has `seq` (numbers every event in order, starting again at 1 when axidps core
+restarts), `t` (core time in ms: only differences mean anything), `type`, `src` and `dst`
+(agent ids; `0` = none), and by type (`condi` and `heal` also have `relayed: true` when a squad
+mate sent them over the relay):
+
+| `type` | Fields | |
+| --- | --- | --- |
+| `strike` | `skill`, `value`, `result` | A direct hit. `result` is `"normal"`, `"crit"`, `"glance"`, `"block"`, `"evade"`, `"interrupt"`, `"absorb"`, `"miss"` (no damage for the last five), `"kill"`, `"down"` (the hit that killed or downed `dst`), `"breakbar"` (`value` is defiance bar damage in tenths), `"cc"` (crowd control landed) or `"other"`. |
+| `condi` | `skill`, `value`, `barrier` | A condition damage tick: `skill` is the condition's id, `value` the damage, `barrier` the part barrier took. |
+| `heal` | `skill`, `value`, `barrier` | Healing plus barrier given; `barrier` is the barrier part. |
+| `buff` | `skill`, `duration` | A boon, condition or other buff applied to `dst`: `duration` in ms, `null` for an endless one. |
+| `buff_end` | `skill` | Every stack of `skill` removed from `dst`; `src` is who removed it (`0` = it ran out). |
+| `cast` | `skill` | `src` started casting `skill` (at `dst`, or `0`). |
+| `state` | `state` | `src` is now `"up"`, `"down"` or `"dead"` (`dst` is `0`). |
+
+What the feed carries:
+
+- Every event involving your squad or party, as source or target: you, your squad mates, and
+  their pets, minions and clones. Events between NPCs (a boss casting, adds healing each other)
+  are in too.
+- Never an event between two players outside your squad, or between such a player and an NPC.
+  Two enemy players fighting each other are invisible here.
+- `condi` and `heal` come only for what the game reports to you: your own condition damage and
+  healing, given and taken, and what squad mates sharing over the relay send. Strikes, buffs,
+  casts and states come for everyone near you.
+- No positions, ever.
+
+## The position feed
+
+The `position` event's value: where you are and where the camera looks, from the game's
+MumbleLink. It comes up to 20 times a second while either changes, and not at all while you
+stand still with the camera at rest. With `squad` as well, it also carries your squad mates' and
+the squad markers' positions, which change about twice a second.
+
+```json
+{
+  "map": 38,
+  "avatar": {"pos": [-412.31, 21.07, 993.6], "front": [0.71, 0, 0.71]},
+  "camera": {"pos": [-416.9, 24.3, 988.1], "front": [0.62, -0.31, 0.72], "fov": 1.222},
+  "map_open": false,
+  "squad": [{"account": ":Jo.5678", "me": false, "pos": [-398.5, 20.9, 1002.13]}],
+  "markers": [{"slot": 0, "pos": [-380.0, 19.5, 1010.0]}]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `map` | The map id. |
+| `avatar` | `{pos, front}`: your character's position and the unit vector it faces. |
+| `camera` | `{pos, front, fov}`: the camera's position, the unit vector it looks along, and the vertical field of view in radians. |
+| `map_open` | `true` while the world map is open. |
+| `squad` | With `squad` only: `{account, me, pos}` for each squad or party member near enough for the game to show (you included, `me: true`). |
+| `markers` | With `squad` only: the squad's ground markers that are placed, `{slot, pos}`, `slot` 0–7 in the game's order. |
+
+Positions are in metres on MumbleLink's axes: `x` east, `y` up, `z` north, the same numbers
+MumbleLink gives other addons. For a top-down map, plot `x` against `z`.
+
+No position of anyone outside your squad or party is ever in this feed, or anywhere else in the
+plugin API.
+
+## Saved logs
+
+With the `logs` permission, `on("logs")` gets the logs axidps core wrote this session, newest
+first (at most 20), each time a new one is written:
+
+```json
+[{"name": "20261128-213045.zevtc", "size": 482113, "end": 1795901445, "duration_ms": 94000,
+  "map": 38}]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The file name (the log's folder isn't given). |
+| `size` | Its size in bytes. |
+| `end` | When the fight ended (Unix time, s). |
+| `duration_ms` | How long the fight was. |
+| `map` | The map id (`0` if not known). |
+
+`axidps.logs.fetch(name)` resolves to the file's bytes as an `ArrayBuffer` (a zipped EVTC
+log), for example to upload it to a log site named in your `network`:
+
+```js
+let lastUploaded = "";
+axidps.on("logs", async logs => {
+  const newest = logs[0];
+  if (!newest || newest.name === lastUploaded) return;
+  const bytes = await axidps.logs.fetch(newest.name);
+  const body = new FormData();
+  body.append("file", new Blob([bytes]), newest.name);
+  await fetch("https://dps.report/uploadContent?json=1", {method: "POST", body});
+  lastUploaded = newest.name;
+});
+```
+
+Only logs in the current list can be fetched: nothing else on disk is reachable, and a log
+written before axidps started isn't listed. The first list comes with the plugin's first
+`logs` event, so a plugin that loads mid-session sees the logs already written.
 
 ## The players feed
 
@@ -364,6 +578,7 @@ Frame to page:
 | `log` | `level`, `msg` | `"warn"` or `"error"`, and the message. |
 | `pong` | `n` | The answer to `ping`. |
 | `textures` | `rules` | This plugin's icon rules (at most 64; only with the `textures` permission). |
+| `world` | `markers` | This plugin's world markers (at most 64; only with the `world` permission). |
 
 Page to frame:
 
@@ -375,9 +590,13 @@ Page to frame:
 | `edit` | `on` | Arrange mode on or off. |
 | `fight` | `feed` | The live feed (only with the `fight` permission). |
 | `players` | `players` | The players feed (only with the `enemies` permission). |
+| `squad` | `squad` | The squad feed (only with the `squad` permission). |
+| `combat` | `batch` | New combat events (only with the `combat` permission). |
+| `logs` | `logs` | The saved logs (only with the `logs` permission). |
+| `position` | `position` | Your position and camera, and your squad's with `squad` (only with the `position` permission). |
 | `ping` | `n` | Sent every 2 s; answer with `pong`. |
 
-After `hello` the page sends `ready`, `settings`, `look`, `edit`, then `fight` and `players` (each only with its permission). The page drops
+After `hello` the page sends `ready`, `settings`, `look`, `edit`, then `fight`, `players` and `squad` (each only with its permission). The page drops
 any message that isn't one of these with fields of the right types.
 
 ## Versioning
@@ -386,3 +605,8 @@ any message that isn't one of these with fields of the right types.
 message types and fields are only ever added, never removed or changed. The overlay serves
 `/_sdk/axidps.js` itself, so your plugin always runs with the SDK that matches the player's
 axidps. A plugin for a later `api` is listed as "needs a newer axidps" instead of loading.
+
+So a plugin can run on an axidps older than a feature it uses: check before relying on one.
+Events are listed in `axidps.events`; calls are checked with `typeof`, like
+`typeof axidps.window.close === "function"`. A permission whose API an older axidps lacks is
+still granted there, it just gives nothing.
