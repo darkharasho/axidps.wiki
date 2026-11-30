@@ -165,9 +165,12 @@ The folder's name doesn't matter; the manifest's `id` does. The folder may not h
 | `version` | yes | A semantic version, like `1.0.0`. |
 | `author` | no | Shown on the hub card. |
 | `api` | yes | The plugin API version it's written for: `1`. A number newer than this axidps loads lists the plugin as "needs a newer axidps"; one it no longer loads, as "made for an older axidps". Neither loads. See [API versions](#api-versions). |
-| `permissions` | no | A list from `fight`, `squad` (basic) and `enemies`, `textures`, `combat`, `logs`, `position`, `world`, `build` (deeper), and `outline`, `cursors` (built in only). Any other name makes the plugin invalid. See [Permissions](Plugin-Permissions). |
+| `permissions` | no | A list from `fight`, `squad`, `game` (basic) and `enemies`, `textures`, `combat`, `logs`, `position`, `world`, `build`, `gw2api` (deeper), and `outline`, `cursors` (built in only). Any other name makes the plugin invalid. See [Permissions](Plugin-Permissions). |
 | `network` | no | Host names your plugin may reach over HTTPS on port 443, like `api.example.com`, or `*.example.com` for any subdomain (not the bare domain). No scheme, port or path. Public names only: no IP addresses, no single-label names like `localhost`, no `*.com`, and nothing under `.localhost`, `.local`, `.lan`, `.internal` or `.home.arpa`. |
 | `windows` | yes | 1 to 4 windows. |
+| `channels` | no | Up to 8 channel names (3–48 characters of `a-z 0-9 . -`) your plugin talks to other plugins on: see [Channels](Plugin-API#channels). Shown on the plugin's card. |
+| `gw2api` | with the `gw2api` permission | The GW2 API permissions your tokens may use: any of `account`, `builds`, `characters`, `guilds`, `inventories`, `progression`, `pvp`, `tradingpost`, `unlocks`, `wallet`, `wvw`. See [The GW2 API](Plugin-API#the-gw2-api). |
+| `hotkeys` | no | Up to 8 keys the player can bind for your plugin, each `{"id", "name", "default"}`: `id` is `a-z 0-9 -` (at most 32), `name` says what it does in the hub's Hotkeys page, and `default` (optional) is the key it starts on, like `"Ctrl+Shift+K"` or `"F7"`, when no other plugin has that key. Your windows get a [`hotkey` event](Plugin-API#hotkeys) when it's pressed. Needs no permission. |
 
 Each window:
 
@@ -201,9 +204,10 @@ Text the page shows (titles, names, statuses) is cut to 80 characters.
 
 ## Permissions
 
-A plugin names what it needs in `permissions` and `network`. `fight` (the live feed) and `squad`
-(your squad or party) are basic permissions; `enemies`, `textures`, `combat`, `logs`, `position`, `world` and `build` are deeper ones and need the plugin to be verified
-first. The player sees every permission on the plugin's card and allows them all when they
+A plugin names what it needs in `permissions` and `network`. `fight` (the live feed), `squad`
+(your squad or party) and `game` (your map, game mode and combat state) are basic permissions:
+they work for any plugin. `enemies`, `textures`, `combat`, `logs`, `position`, `world` and
+`build` are deeper ones and need the plugin to be verified first. The player sees every permission on the plugin's card and allows them all when they
 click Enable.
 
 The full model (each permission, network hosts, the sandbox, how plugins get verified and

@@ -20,11 +20,16 @@ Most of it needs no permission; the data feeds and the icon styling do.
 | | [`on("logs")`, `logs.fetch(name)`](#saved-logs) | event, call | `logs` (verified) |
 | | [`on("position")`](#the-position-feed) | event | `position` (verified); squad mates also need `squad` |
 | | [`on("build")`](#the-build-feed) | event | `build` (verified) |
+| | [`on("game")`](#the-game-feed) | event | `game` |
+| | [`on("hotkey")`](#hotkeys) | event | manifest `hotkeys` |
+| | [`on("channel")`, `send(channel, data)`](#channels) | event, call | manifest `channels` |
 | | [`on("look")`](#theming) | event | |
 | | [`on("edit")`, `on("settings")`, `on("perf")`, `on("opened")`, `on("frame")`](#axidpsontype-fn) | event | |
 | Storage | [`settings.get()`, `settings.set(obj)`](#axidpssettings) | call | |
 | | [Manifest `settings`](#settings-in-the-hub) (options in the hub) | manifest | |
 | Window | [`window.setTitle`, `setStatus`, `autoSize`, `resize`, `tip`, `toggle`, `close`](#axidpswindow) | call | |
+| GW2 API | [`gw2api.token()`](#the-gw2-api) | call | `gw2api` (verified) |
+| Notices | [`toast(text, kind)`, `sound(name)`, `copy(text)`](#notices-sounds-and-the-clipboard) | call | |
 | Game icons | [`textures.targets`, `textures.set(rules)`, `textures.clear()`](#axidpstextures) | call | `textures` (verified) |
 | World | [`world.set(markers)`, `world.clear()`, `world.shapes`](#axidpsworld) | call | `world` (verified); squad anchors also need `squad` |
 | Helpers | [`fmt`, `clock`, `esc`, `profColor`, `specIcon`, `fightStatus`, `emptyText`, `api`](#helpers) | value | |
@@ -68,6 +73,8 @@ don't stop other handlers.
 | `"logs"` | The logs axidps saved this session, newest first (see [Saved logs](#saved-logs)). Only sent if the manifest names `logs`, and only when the list changes; a closed window hears it too. Check `(axidps.events || []).includes("logs")`. |
 | `"position"` | Your position and camera, up to 20 times a second while they change (see [The position feed](#the-position-feed)). Only sent if the manifest names `position`. Check `(axidps.events || []).includes("position")`. |
 | `"build"` | Your own gear, specializations and traits, and skill bar (see [The build feed](#the-build-feed)), or `null` while you have no character in the world. Sent when it changes and once when your window loads. Only sent if the manifest names `build`. Check `(axidps.events || []).includes("build")`. |
+| `"hotkey"` | `{id}`: the player pressed the key bound to your hotkey `id` (see [Hotkeys](#hotkeys)). Every window of your plugin hears it, open or closed. Unlike the other events it is a stream: a handler added later doesn't get the last one. Needs no permission. |
+| `"channel"` | `{channel, from, data}`: another plugin sent `data` on one of your manifest's `channels`; `from` is its id (see [Channels](#channels)). A stream, like `"hotkey"`. |
 | `"look"` | `{theme, tokens, style, opacity, compact, rows, textScale}` (see [Theming](#theming)). |
 | `"edit"` | `true` while the player is arranging windows. Your frame gets no mouse input then. |
 | `"settings"` | This window's saved settings (`{}` if none). |
@@ -154,6 +161,32 @@ bigger.
   first, or the next body size change replaces it.
 - `axidps.window.tip(el, text)`: show `text` as a tooltip when the mouse is over `el`. A
   `data-tip="..."` attribute on any element does the same.
+
+### Notices, sounds and the clipboard
+
+None of these needs a permission. axidps draws and plays them itself, so a plugin can't make one
+look like it came from the game or from axidps.
+
+- **`axidps.toast(text, kind)`** shows a short notice (at most 140 characters) at the top of
+  the screen, under the target bar, with your plugin's name above it. `kind` is `"info"`
+  (default), `"good"` or `"bad"`, which colours its edge. It stays about 5 seconds (8 for
+  `"bad"`) or until clicked; at most 3 show at once. One every 2 seconds per plugin: more are
+  dropped. Notices don't show while the hub is open.
+- **`axidps.sound(name)`** plays `"ping"`, `"alert"`, `"done"` or `"error"`, or a `.wav` file in
+  your plugin's folder (`"sounds/pull.wav"`): 16-bit PCM, mono or stereo, 8000–48000 Hz, at most
+  512 KB and 10 seconds. A new sound cuts off the one playing. One a second per plugin. On Linux
+  axidps plays it with `pw-play`, `paplay` or `aplay`, whichever it finds.
+- **`axidps.copy(text)`** puts text (at most 4096 characters) on the clipboard and resolves to
+  `true` when it did. It only works within a moment of the player clicking in the overlay, so
+  call it from a click handler:
+
+  ```js
+  button.onclick = async () => { button.textContent = (await axidps.copy(list)) ? "Copied" : "Couldn't copy"; };
+  ```
+
+The player can turn plugin notices and sounds off, and set the sound volume, in the hub's Plugins
+tab; then the calls do nothing. They need axidps 1.0.7 or later: check
+`typeof axidps.toast === "function"`.
 
 ### `axidps.textures`
 
@@ -327,6 +360,7 @@ feed, at most twice a second and only when it changes, between fights too.
 | `members` | One row per squad or party member axidps has seen on this map, you included, sorted by `group`, then `name`. |
 | `commander` | The account of the squad member wearing a commander tag, or `null`. |
 | `fight` | `{active}`: whether a fight is running. |
+| `ready_check` | `true` while the commander's ready check runs, `false` otherwise. `null` with an axidps DLL from before 1.0.7. |
 | `truncated` | `true` when there were more than 100 rows and the rest were left out. Absent otherwise. |
 
 Each row:
@@ -340,6 +374,8 @@ Each row:
 | `commander` | `true` if the player wears a commander tag. |
 | `here` | `true` if the player is near you now. A member who went out of range keeps a row with `here: false` until they come back or you change maps. |
 | `state` | `"up"`, `"down"` or `"dead"`. |
+| `role` | `"commander"`, `"lieutenant"`, `"member"`, `"invited"` or `"applied"`, as the game's squad panel has it; `null` in a party, or before axidps 1.0.7. Invited players and applicants show only once you've been near them. |
+| `ready` | During a ready check, whether the player answered ready (`false` until they do); `null` when none runs. |
 
 Squad members you haven't been near on this map aren't listed yet. Rows never carry a position:
 where your squad is comes with `position` (see [The position feed](#the-position-feed)).
@@ -390,6 +426,7 @@ mate sent them over the relay):
 | `buff_end` | `skill` | Every stack of `skill` removed from `dst`; `src` is who removed it (`0` = it ran out). |
 | `cast` | `skill` | `src` started casting `skill` (at `dst`, or `0`). |
 | `state` | `state` | `src` is now `"up"`, `"down"` or `"dead"` (`dst` is `0`). |
+| `target` | | Your current target changed: `src` is you, `dst` what the game's target frame shows now (`0`: nothing). axidps 1.0.7 or later. |
 
 What the feed carries:
 
@@ -435,6 +472,126 @@ MumbleLink gives other addons. For a top-down map, plot `x` against `z`.
 
 No position of anyone outside your squad or party is ever in this feed, or anywhere else in the
 plugin API.
+
+## The game feed
+
+The `game` event's value: what the game is doing, without any positions. It comes when any of
+it changes and once when your window loads. Use it to show a window only in WvW, to hide it on
+the world map, or to ignore your hotkeys while the player types.
+
+```json
+{
+  "map": 1099, "type": 11, "mode": "wvw", "in_world": true,
+  "map_open": false, "typing": false, "combat": true, "mount": 0,
+  "ui_size": "normal", "ui_scale": 1.5, "screen": {"w": 2560, "h": 1440}
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `map` | The map id, as in the [GW2 API](https://wiki.guildwars2.com/wiki/API:2/maps). `null` before the game has shown a map. |
+| `type` | MumbleLink's map type (5 is open-world PvE, 9 to 15 are WvW maps). |
+| `mode` | `"wvw"`, `"pvp"` or `"pve"` (everything else: open world, instances, raids, fractals). |
+| `in_world` | `false` on a loading screen, the character select or a menu. |
+| `map_open` | `true` while the world map is open. |
+| `typing` | `true` while the chat box (or another text field of the game's) has focus. |
+| `combat` | `true` while your character is in combat. |
+| `mount` | The mount you're on, MumbleLink's index; `0` when on foot. |
+| `ui_size` | The game's interface size: `"small"`, `"normal"`, `"large"` or `"larger"`. `null` before the game has shown a map. |
+| `ui_scale` | How much larger than "normal" the game draws its UI: the interface size times the game's own DPI scaling (`1.5` is "normal" with DPI scaling at 144 dpi). Use it to size a window to sit beside the game's UI. `null` with `ui_size`. |
+| `screen` | The game's screen size in pixels, `{w, h}`. `null` before the first frame. |
+
+`type`, `mode` and `mount` are `null` with an axidps DLL older than the overlay. The feed needs
+axidps 1.0.7 or later: check `(axidps.events || []).includes("game")`.
+
+## Hotkeys
+
+List the keys your plugin wants in the manifest's `hotkeys`, and the player binds them in the
+hub's Options → Hotkeys page:
+
+```json
+"hotkeys": [
+  {"id": "start", "name": "Start or stop the timer", "default": "Ctrl+Shift+T"},
+  {"id": "reset", "name": "Reset the timer"}
+]
+```
+
+```js
+axidps.on("hotkey", h => {
+  if (h.id === "start") toggleTimer();
+  if (h.id === "reset") resetTimer();
+});
+```
+
+- A hotkey starts on its `default` unless another plugin already has that key; without one it
+  starts unbound. The player can change or clear any of them, and a key is on one hotkey at a
+  time.
+- Keys are written like `Ctrl+Shift+K`: any of `Ctrl`, `Shift`, `Alt`, then `A`–`Z`, `0`–`9`,
+  `F1`–`F24`, `Num0`–`Num9`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Up`,
+  `Down`, `Left`, `Right`, `Space`, `Backspace`, `Tab`, `Enter`, `Pause` or one of
+  ``- = [ ] \ ; ' , . / ` `` (a US keyboard's names). `Alt+Shift+M`, `H` and `L` are axidps's own.
+- The game doesn't see a key that is bound, and hotkeys don't fire while the player types in
+  the game's chat. You get only your own hotkeys, never other keys.
+- Hotkeys need axidps 1.0.7 or later (`(axidps.events || []).includes("hotkey")`); an older one
+  loads the plugin without them.
+
+## Channels
+
+Plugins can talk to each other on named channels. Each plugin lists the channels it uses in its
+manifest; a message reaches only plugins that list the same one:
+
+```json
+"channels": ["raid.timers"]
+```
+
+```js
+axidps.send("raid.timers", {pull: Date.now() + 10000});
+axidps.on("channel", m => {
+  if (m.channel === "raid.timers") startCountdown(m.data.pull);
+});
+```
+
+- Names are 3–48 characters of `a-z 0-9 . -`, at most 8 per plugin. Pick one unlikely to clash,
+  like `yourname.timers`.
+- `data` is anything JSON, at most 16 KB. Every window of every other plugin that lists the
+  channel gets it, and your own plugin's other windows too, but not the window that sent it.
+  Nothing is kept: a window that loads later doesn't get earlier messages.
+- At most 20 messages a second per plugin; more are dropped.
+- The player sees the channels on your plugin's card ("Shares messages with other plugins on
+  …"), and a new channel in an update needs their OK again, like a new network host.
+- Anything you send can be read by any plugin that lists the channel, whatever it may otherwise
+  read. Don't pass on data from a deeper permission (positions, combat events, builds) that the
+  player wouldn't want another plugin to have.
+- Channels need axidps 1.0.7 or later; an older one ignores `channels` and has no `send`.
+
+## The GW2 API
+
+With the `gw2api` permission your plugin can read the player's account from the
+[GW2 API](https://wiki.guildwars2.com/wiki/API:Main). The player saves their API key once, in the
+hub's Options → GW2 API key; your plugin never sees it. It asks for a token instead:
+
+```json
+"permissions": ["gw2api"],
+"gw2api": ["account", "wallet"],
+"network": ["api.guildwars2.com"]
+```
+
+```js
+const t = await axidps.gw2api.token();
+if (!t.token) return showNote("Save a GW2 API key in the hub (Options → GW2 API key) to see your wallet.");
+const wallet = await fetch("https://api.guildwars2.com/v2/account/wallet?access_token=" + t.token).then(r => r.json());
+```
+
+- `token()` resolves to `{token, permissions, expires}`: a subtoken of the player's key, limited
+  to the permissions in your manifest's `gw2api` that the key has (`permissions` says which),
+  good until `expires` (an hour; ask again after). axidps hands back the same token while it has
+  10 minutes left. Without a key, or when the key has none of them, it resolves to
+  `{token: null, error}`.
+- List `api.guildwars2.com` in `network`, or your `fetch` is refused.
+- `gw2api` is a deeper permission: the plugin loads once the registry has reviewed it. The
+  player sees the GW2 API permissions on its card, and adding one in an update needs their OK
+  again.
+- Needs axidps 1.0.7 or later: check `typeof axidps.gw2api === "object"`.
 
 ## The build feed
 
@@ -644,6 +801,11 @@ Frame to page:
 | `pong` | `n` | The answer to `ping`. |
 | `textures` | `rules` | This plugin's icon rules (at most 64; only with the `textures` permission). |
 | `world` | `markers` | This plugin's world markers (at most 64; only with the `world` permission). |
+| `toast` | `text`, `kind` | A notice (at most 140 characters; `kind` `"info"`, `"good"` or `"bad"`, or left out). |
+| `sound` | `name` | A sound to play: a built-in name or a `.wav` path in the plugin. |
+| `channel` | `channel`, `data` | A message on one of the manifest's `channels` (data at most 16 KB as JSON). |
+| `gw2token` | `n` | Ask for a GW2 API token (only with the `gw2api` permission); `n` comes back in `gw2token`. |
+| `copy` | `n`, `text` | Text for the clipboard (at most 4096 characters); `n` comes back in `copied`. |
 
 Page to frame:
 
@@ -660,9 +822,14 @@ Page to frame:
 | `logs` | `logs` | The saved logs (only with the `logs` permission). |
 | `position` | `position` | Your position and camera, and your squad's with `squad` (only with the `position` permission). |
 | `build` | `build` | Your build, or `null` (only with the `build` permission). |
+| `game` | `game` | What the game is doing (only with the `game` permission). |
+| `hotkey` | `hotkey` | `{id}`: one of the manifest's `hotkeys` was pressed. |
 | `ping` | `n` | Sent every 2 s; answer with `pong`. |
+| `channel` | `channel`, `from`, `data` | A message from plugin `from` on one of the manifest's `channels`. |
+| `gw2token` | `n`, `token`, `error` | The answer to `gw2token`: `{token, permissions, expires}` or `null` with an `error`. |
+| `copied` | `n`, `ok` | Whether the `copy` numbered `n` reached the clipboard. |
 
-After `hello` the page sends `ready`, `settings`, `look`, `edit`, then `fight`, `players`, `squad`, `position` and `build` (each only with its permission). The page drops
+After `hello` the page sends `ready`, `settings`, `look`, `edit`, then `fight`, `players`, `squad`, `position`, `build` and `game` (each only with its permission). The page drops
 any message that isn't one of these with fields of the right types.
 
 ## Versioning

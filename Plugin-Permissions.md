@@ -26,6 +26,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `fight` | basic | The [live feed](Plugin-API#the-live-feed): your squad's damage, support, defense, healing and boons, the timeline and Details. | "Reads your fight data" |
 | `squad` | basic | The [squad feed](Plugin-API#the-squad-feed): who is in your squad or party, between fights too, with groups, commander tag and up/down/dead. No positions. | "Reads your squad and party" |
+| `game` | basic | The [game feed](Plugin-API#the-game-feed): your map and game mode, whether you're in the world or on a loading screen, whether the map or the chat box is open, whether you're in combat, and your mount. No positions. | "Knows your map and game mode" |
 | `enemies` | deeper | The [players feed](Plugin-API#the-players-feed): anonymous team and spec of everyone around you, enemies included. | "Reads players around you, enemies included" |
 | `textures` | deeper | [`axidps.textures`](Plugin-API#axidpstextures): restyle the game's commander tags, markers and target icons. | "Changes how the game's icons look (commander tags, markers, targets)" |
 | `combat` | deeper | The [combat feed](Plugin-API#the-combat-feed): hits, condition damage, heals, boons, casts and downs as they happen, where your squad is involved. Never events between players outside your squad, never positions. | "Reads combat events involving your squad (hits, heals, boons, casts)" |
@@ -33,15 +34,18 @@ flowchart LR
 | `world` | deeper | [`axidps.world`](Plugin-API#axidpsworld): markers drawn over the game world, at a point, over you, over a squad mate or the commander (those two with `squad` too). The plugin says where; axidps draws, and the plugin never learns where a squad mate is from it. | "Draws over the game world" |
 | `position` | deeper | The [position feed](Plugin-API#the-position-feed): your position, facing and camera, the map, and whether the map is open. With `squad` too, where your squad mates and the squad markers are. Never anyone outside your squad. | "Reads your position and camera" (with `squad`, also "Sees where your squad mates are") |
 | `build` | deeper | The [build feed](Plugin-API#the-build-feed): your own character's profession, specializations and traits, skill bar, weapon set and equipped gear (items, stats, upgrades, infusions), as game ids. Never anyone else's. | "Sees your gear and build" |
+| `gw2api` | deeper | A [GW2 API token](Plugin-API#the-gw2-api): a subtoken of the player's API key, limited to the GW2 API permissions the manifest's `gw2api` lists, good for an hour. Never the key itself. Also list `api.guildwars2.com` in `network`. | "Uses your GW2 API key, through a limited key that lasts an hour", plus "GW2 API: …" |
 | `cursors` | privileged | Replaces the game's mouse cursors with the player's images. Built-in plugins only. | "Changes your mouse cursor" |
 | `outline` | privileged | The character outline. Built-in plugins only. | "Outlines your character" |
 
-- **Basic** permissions load for any plugin once the player enables it.
+- **Basic** permissions (`fight`, `squad` and `game`) load for any plugin once the player enables it.
 - **Deeper** permissions load only when the plugin's [trust](#trust) grants them. Until then the
   plugin is listed with "Needs verification" and none of it loads, not even its basic parts.
 - **Privileged** permissions are for plugins built into axidps. Any other plugin that names one
   doesn't load.
-- Any other name makes the manifest invalid.
+- Any other name makes the manifest invalid. That includes a permission newer than the
+  player's axidps: `game` needs axidps 1.0.7 or later, and an older one doesn't load a plugin
+  that names it.
 
 Everything else in the [API](Plugin-API) (settings, the window, theming, the `perf` and `frame`
 events, the helpers) needs no permission.

@@ -28,7 +28,7 @@ It has three tabs:
 
 - **Windows**: every window, on screen or hidden, and the settings of the one you pick.
 - **Plugins**: plugins from the store and from your computer.
-- **Options**: how the windows look, what gets counted, switches for arcdps, Nexus and arcdps
+- **Options**: how the windows look, what gets counted, plugin hotkeys, switches for arcdps, Nexus and arcdps
   plugins (see [Switching arcdps, Nexus and plugins off](Install#switching-arcdps-nexus-and-plugins-off)),
   updates, and the pages of plugins that have one.
 
@@ -204,12 +204,27 @@ reviewed says "Not checked yet. Nobody has looked at what this plugin does." Its
 - **Remove** uninstalls a store plugin, with its windows and settings.
 - **Replace yours** swaps a plugin you added yourself for the store's version. Your copy is kept.
 
+Some plugins read your account from the GW2 API. Save your API key once in **Options → GW2 API
+key**: copy the key from the ArenaNet account page and press **Paste key**. Plugins never get the
+key itself, only a limited key that lasts an hour and can read just what their card says.
+
+Plugins can offer hotkeys. **Options → Hotkeys** lists them beside axidps's own: click **Set**
+and press the key, or **Clear** to unbind one. A bound key doesn't reach the game, and hotkeys
+don't fire while you type in chat.
+
+Plugins can show a short notice at the top of the screen, with their name on it, and play a
+sound. **Plugin notices** and **Plugin sounds** in the Plugins tab turn either off, and **Sound
+volume** sets how loud. A plugin can also copy text to your clipboard, but only right after you
+click it.
+
 **Update plugins by themselves** (on by default) updates store plugins when the new version
 asks for nothing new. Anything else waits for you to press **Update**.
 
-Every plugin runs in a sandbox and gets only what you allowed. What each permission means is in
-[Permissions and trust](Plugin-Permissions). To install a plugin by hand, see
-[Installing](Plugin-Guide#installing) in the plugin guide.
+Every plugin runs in a sandbox and gets only what you allowed. A few permissions are basic:
+your fight, your squad and which map you're on work for any plugin. Anything more, like your
+position or build, only loads once the plugin registry has reviewed the plugin. What each
+permission means is in [Permissions and trust](Plugin-Permissions). To install a plugin
+by hand, see [Installing](Plugin-Guide#installing) in the plugin guide.
 
 ### Plugin windows and pages
 
