@@ -95,6 +95,9 @@ sandbox, the Content-Security-Policy and the permissions stay the same. With it 
 To try deeper permissions on your own unverified plugin, ask for a developer pass: see
 [Developer passes](Plugin-Permissions#developer-passes).
 
+To let a few people try a plugin before it is public, list it in the store as hidden, or
+publish a version as a preview. Only [store testers](Plugin-Permissions#store-testers) see those.
+
 ### The log
 
 `console.warn`, `console.error`, uncaught errors and unhandled promise rejections in your frame
