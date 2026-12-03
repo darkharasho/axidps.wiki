@@ -15,6 +15,13 @@
 
 - [Writing axidps plugins](Plugin-Guide)
 - [Plugin API reference](Plugin-API)
+- [The SDK](Plugin-API-SDK)
+- [Fight feeds](Plugin-API-Fight-Feeds)
+- [Game feeds](Plugin-API-Game-Feeds)
+- [Hotkeys, channels and the GW2 API](Plugin-API-Hotkeys-Channels-GW2-API)
+- [Game icons, the world and files](Plugin-API-World-and-Files)
+- [Theming](Plugin-API-Theming)
+- [Wire protocol](Plugin-API-Wire-Protocol)
 - [Permissions and trust](Plugin-Permissions)
 
 **Development**
