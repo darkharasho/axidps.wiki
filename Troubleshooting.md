@@ -81,7 +81,9 @@ prefix's `Documents` folder exists. See [Where logs go](Logs#where-logs-go).
 ## No logs at all
 
 - A fight is kept only if it lasted 10 s and at least 5 squad members were in it. Shorter or
-  smaller fights are discarded on purpose. See [Logs](Logs#when-a-fight-starts-and-ends).
+  smaller fights are discarded on purpose. In WvW, with **Enemies for a log** set on the hub's
+  Combat & Logs page, a fight against fewer enemy players is discarded too. See
+  [Logs](Logs#when-a-fight-starts-and-ends).
 - **Linux:** check the Steam launch option `WINEDLLOVERRIDES="d3d11=n,b" %command%`. Without it
   the game doesn't load axidps's DLL. See [Linux and Steam Deck](Install#linux-and-steam-deck).
 - **A feature the DLL can't verify.** The DLL checks each of its features against the running
