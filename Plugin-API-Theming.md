@@ -3,7 +3,7 @@
 
 
 The SDK sets the player's theme on your page as CSS variables and keeps them current. Use them
-and your window matches every theme (`midnight glass terminal ember verdant frost contrast`).
+and your window matches every theme (`midnight glass terminal ember verdant frost contrast`, and any theme a player installs from a [theme pack](Plugin-Guide#theme-packs)).
 
 Colours (the `look` event's `tokens`, set as `--<name>`):
 
