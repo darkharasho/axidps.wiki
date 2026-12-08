@@ -10,6 +10,7 @@
 - [Logs](Logs)
 - [Custom window stats](Custom-Window-Stats)
 - [Troubleshooting](Troubleshooting)
+- [Make a theme](Themes)
 
 **Plugins**
 

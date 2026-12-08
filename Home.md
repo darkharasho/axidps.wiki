@@ -16,6 +16,7 @@ A combat meter, log recorder and plugin-powered overlay for Guild Wars 2.
 - [Logs](Logs)
 - [Custom window stats](Custom-Window-Stats)
 - [Troubleshooting](Troubleshooting)
+- [Make a theme](Themes)
 
 ## Plugins
 
